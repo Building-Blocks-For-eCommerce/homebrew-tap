@@ -1,0 +1,40 @@
+name: Install CLI
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      HOMEBREW_NO_ANALYTICS: "1"
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      FORMULA: building-blocks-for-ecommerce/tap/layers
+    steps:
+      - uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f
+      - name: Install from the published tap
+        run: |
+          brew tap building-blocks-for-ecommerce/tap
+          if brew help trust >/dev/null 2>&1; then
+            brew trust --formula "$FORMULA"
+          fi
+          brew install "$FORMULA"
+          brew test "$FORMULA"
+      - name: Verify completions and a new project
+        run: |
+          prefix=$(brew --prefix "$FORMULA")
+          test -s "$prefix/etc/bash_completion.d/layers"
+          test -s "$prefix/share/zsh/site-functions/_layers"
+          test -s "$prefix/share/fish/vendor_completions.d/layers.fish"
+          layers init demo
+          cd demo
+          npm ci --ignore-scripts
+          layers doctor
+          layers functions check --all
